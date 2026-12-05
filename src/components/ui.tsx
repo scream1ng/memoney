@@ -1,4 +1,4 @@
-import { Camera, Clock, Download, Mic, NotebookPen, NotebookText, Paperclip, PenLine, Plus, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { Camera, Clock, Download, Image, Mic, NotebookText, Paperclip, PenLine, Plus, Search, Settings, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useDeleteTap } from '../hooks/useDeleteTap'
@@ -27,25 +27,33 @@ function ReportBars({ size = 22 }: { size?: number }) {
   </svg>
 }
 
-export function Dock({ onExport, onAddCategory }: { onExport: () => void; onAddCategory: () => void }) {
+/** query: undefined while not searching */
+type DockSearch = { query: string | undefined; setQuery: (q: string | undefined) => void }
+
+export function Dock({ page, search, onExport, onAddCategory }: { page: string; search: DockSearch; onExport: () => void; onAddCategory: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   // the menu belongs to the page it was opened on, so any navigation closes it
   const [menuAt, setMenuAt] = useState<string>()
   const menu = menuAt === location.key
   const setMenu = (open: boolean) => setMenuAt(open ? location.key : undefined)
-  // stays mounted while the menu closes, or the picked photo's change event is lost
-  const fileRef = useRef<HTMLInputElement>(null)
+  // stay mounted while the menu closes, or the picked photo's change event is lost
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const photosRef = useRef<HTMLInputElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const lift = useKeyboardInset()
   useEffect(() => {
     if (!menu) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuAt(undefined)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
+  const isNotes = page === '/notes'
   const open = (via?: 'camera' | 'voice') => {
     setMenu(false) // or Back to this page would show it again
     navigate(via ? `/add?via=${via}` : '/add', { state: { bg: location } })
   }
+  const newNote = (via?: 'voice') => navigate(via ? '/notes/new?via=voice' : '/notes/new', { state: { bg: location } })
   function voice() {
     // ask for the mic inside the tap; the sheet takes the stream
     const stream = navigator.mediaDevices?.getUserMedia
@@ -53,9 +61,9 @@ export function Dock({ onExport, onAddCategory }: { onExport: () => void; onAddC
       : Promise.reject(new Error('Microphone not available'))
     stream.catch(() => {}) // handled by the sheet
     setCapture({ kind: 'audio', stream })
-    if (!isNotes) return open('voice')
     setMenu(false)
-    navigate('/notes/new?via=voice', { state: { bg: location } })
+    if (isNotes) newNote('voice')
+    else open('voice')
   }
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -64,9 +72,9 @@ export function Dock({ onExport, onAddCategory }: { onExport: () => void; onAddC
     setCapture({ kind: 'image', file })
     open('camera')
   }
-  function camera() {
+  function pick(ref: React.RefObject<HTMLInputElement | null>) {
     setMenu(false)
-    fileRef.current?.click()
+    ref.current?.click()
   }
   const tabs = [
     { to: '/', icon: Wallet, label: 'Home' },
@@ -74,53 +82,86 @@ export function Dock({ onExport, onAddCategory }: { onExport: () => void; onAddC
     { to: '/stats', icon: ReportBars, label: 'Stats' },
     { to: '/settings', icon: Settings, label: 'Settings' },
   ]
-  const isHome = location.pathname === '/'
-  const isStats = location.pathname === '/stats'
-  const isCategories = location.pathname === '/settings/categories'
-  const isNotes = location.pathname === '/notes'
-  const hasMenu = isHome || isNotes
+  const hasBar = page === '/' || isNotes
+  const searching = search.query !== undefined
+  const label = isNotes ? 'Search notes' : 'Search notes or shops'
   return (
-    <nav className={`dock${hasMenu || isStats || isCategories ? '' : ' no-fab'}`}>
-      <div className="glass tabs">
+    <nav className={`dock${menu ? ' menu-open' : ''}`} style={lift ? { bottom: lift } : undefined}>
+      {hasBar ? (
+        <div className="capture">
+          <div className="pill">
+            {searching ? <Search size={22} aria-hidden /> : (
+              <button className={`add ${menu ? 'open' : ''}`} aria-label={isNotes ? 'New note' : menu ? 'Close add menu' : 'Add'}
+                aria-expanded={isNotes ? undefined : menu} onClick={() => (isNotes ? newNote() : setMenu(!menu))}>
+                <Plus size={26} />
+              </button>
+            )}
+            <input ref={searchRef} type="search" enterKeyHint="search" aria-label={label} placeholder={isNotes ? 'Search notes' : 'Search'}
+              value={search.query ?? ''} onFocus={() => { setMenu(false); if (!searching) search.setQuery('') }}
+              onChange={(e) => search.setQuery(e.target.value)}
+              onBlur={() => { if (!search.query?.trim()) search.setQuery(undefined) }} />
+            {!searching && <button aria-label="Voice" onClick={voice}><Mic size={24} /></button>}
+          </div>
+          {searching && <button className="cancel" aria-label="Cancel search" onClick={() => { searchRef.current?.blur(); search.setQuery(undefined) }}><X size={22} /></button>}
+        </div>
+      ) : page === '/stats' ? (
+        <button className="wide" onClick={onExport}><Download size={20} />Export report</button>
+      ) : page === '/settings/categories' ? (
+        <button className="wide" onClick={onAddCategory}><Plus size={20} />Add category</button>
+      ) : null}
+      <div className="tabs">
         {tabs.map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} end={to !== '/settings'} aria-label={label} onClick={() => setMenu(false)}>
             <Icon size={22} />
           </NavLink>
         ))}
       </div>
-      {isStats ? (
-        <button className="glass fab" aria-label="Export report" onClick={onExport}><Download size={26} strokeWidth={2.2} /></button>
-      ) : hasMenu ? (
-        <button className={`glass fab ${menu ? 'open' : ''}`} aria-label={menu ? 'Close add menu' : 'Add'} aria-expanded={menu} onClick={() => setMenu(!menu)}>
-          <Plus size={28} strokeWidth={2.4} />
-        </button>
-      ) : isCategories ? (
-        <button className="glass fab" aria-label="Add category" onClick={onAddCategory}><Plus size={28} strokeWidth={2.4} /></button>
-      ) : null}
-      {hasMenu && menu && (
+      {page === '/' && menu && (
         <>
           <div className="menu-shade" onClick={() => setMenu(false)} />
           <div className="quick-actions" role="menu">
-            {isNotes ? (
-              <MenuAction label="New note" icon={NotebookPen} onClick={() => { setMenu(false); navigate('/notes/new', { state: { bg: location } }) }} />
-            ) : <>
-              <MenuAction label="Manual" icon={PenLine} onClick={() => open()} />
-              <MenuAction label="Camera" icon={Camera} onClick={camera} />
-            </>}
-            <MenuAction label="Voice" icon={Mic} onClick={voice} />
+            <MenuAction label="Manual" icon={PenLine} onClick={() => open()} />
+            <MenuAction label="Camera" icon={Camera} onClick={() => pick(cameraRef)} />
+            <MenuAction label="Photos" icon={Image} onClick={() => pick(photosRef)} />
           </div>
         </>
       )}
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+      <input ref={photosRef} type="file" accept="image/*" hidden onChange={onFile} />
     </nav>
   )
+}
+
+/** How far the on-screen keyboard covers the page, so the bar can sit above it (iOS doesn't move fixed elements). */
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => {
+      const covered = Math.round(window.innerHeight - vv.height - vv.offsetTop)
+      // small differences are browser toolbars, not a keyboard
+      setInset(document.activeElement?.closest('.dock') && covered > 80 ? covered : 0)
+    }
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    document.addEventListener('focusin', update)
+    document.addEventListener('focusout', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      document.removeEventListener('focusin', update)
+      document.removeEventListener('focusout', update)
+    }
+  }, [])
+  return inset
 }
 
 function MenuAction({ label, icon: Icon, onClick }: { label: string; icon: LucideIcon; onClick: () => void }) {
   return (
     <button role="menuitem" className="action" onClick={onClick}>
-      <span className="action-label">{label}</span>
-      <span className="round"><Icon size={24} /></span>
+      <span className="round"><Icon size={22} /></span>
+      {label}
     </button>
   )
 }

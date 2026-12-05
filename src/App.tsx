@@ -25,11 +25,17 @@ function Shell() {
   const location = useLocation()
   const [exportAt, setExportAt] = useState<string>()
   const [addCategoryRequest, setAddCategoryRequest] = useState(0)
+  const [searchAt, setSearchAt] = useState<{ key: string; query: string }>()
   const { data } = authClient.useSession()
   const admin = isAdmin(data?.user)
   // sheet routes render over the page they were opened from
   const bg = (location.state as { bg?: Location } | null)?.bg
   const page = bg ?? location
+  // a search belongs to the page it was typed on, and stays while a sheet is open over it;
+  // leaving the page ends it, so Back to that page doesn't bring it back
+  if (searchAt && searchAt.key !== page.key) setSearchAt(undefined)
+  const query = searchAt?.key === page.key ? searchAt.query : undefined
+  const setQuery = (q: string | undefined) => setSearchAt(q === undefined ? undefined : { key: page.key, query: q })
   const scrollPositions = useRef(new Map<string, number>())
   useLayoutEffect(() => {
     const positions = scrollPositions.current
@@ -39,7 +45,7 @@ function Shell() {
   return (
     <>
       <Routes location={page}>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home query={query} />} />
         <Route path="/stats" element={<Stats exportOpen={exportAt === location.key} onCloseExport={() => setExportAt(undefined)} />} />
         <Route path="/admin" element={<Navigate to={admin ? '/settings/admin' : '/settings'} replace />} />
         <Route path="/settings" element={<Settings admin={admin} />} />
@@ -47,7 +53,7 @@ function Shell() {
         <Route path="/settings/categories" element={<Categories addRequest={addCategoryRequest} />} />
         <Route path="/add" element={<><Home /><AddSheet /></>} />
         <Route path="/tx/:id" element={<><Home /><AddSheet /></>} />
-        <Route path="/notes" element={<Notes />} />
+        <Route path="/notes" element={<Notes query={query} />} />
         <Route path="/notes/new" element={<><Notes /><NoteSheet /></>} />
         <Route path="/notes/:id" element={<><Notes /><NoteSheet /></>} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -61,7 +67,7 @@ function Shell() {
         </Routes>
       )}
       <DeleteFailureNotice />
-      <Dock onExport={() => setExportAt(location.key)} onAddCategory={() => setAddCategoryRequest((n) => n + 1)} />
+      <Dock page={page.pathname} search={{ query, setQuery }} onExport={() => setExportAt(location.key)} onAddCategory={() => setAddCategoryRequest((n) => n + 1)} />
       {data?.user && <PasskeyPrompt key={data.user.id} userId={data.user.id} />}
     </>
   )
@@ -134,6 +140,7 @@ export default function App() {
   const userId = confirmed ?? (answered ? undefined : cached?.user)
   const desktop = useDesktop()
   useIdleLogout(data?.session.id)
+  useLayoutEffect(() => { document.documentElement.classList.toggle('phone-ui', !desktop) }, [desktop])
   useEffect(() => {
     if (!answered) return
     if (cached && cached.user !== confirmed) {

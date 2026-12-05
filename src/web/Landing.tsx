@@ -69,7 +69,7 @@ export function Landing() {
           </ol>
         </div>
         <div className="wl-stage" ref={stage} aria-hidden="true">
-          <div className="wl-phone" />
+          <div className="wl-phone phone-ui" />
           <div className="wl-paper" hidden />
         </div>
       </section>

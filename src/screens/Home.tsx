@@ -1,4 +1,4 @@
-import { ArrowDown, ChevronLeft, ChevronRight, CloudOff, List, Minus, Plus, RefreshCw, Search, Wallet } from 'lucide-react'
+import { ArrowDown, ChevronLeft, ChevronRight, CloudOff, List, Minus, Plus, RefreshCw, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PeriodToggle, TxList } from '../components/ui'
@@ -12,7 +12,7 @@ import type { Tx, TxType } from '../lib/types'
 
 const UNDO_MS = 5_000
 
-export function Home() {
+export function Home({ query }: { query?: string }) {
   const all = useTransactions()
   const navigate = useNavigate()
   const location = useLocation()
@@ -22,14 +22,13 @@ export function Home() {
   const undo = useUndoDelete()
   const swipe = usePeriodSwipe(sel.shift)
   const { indicator: pullRef, refreshing } = usePullRefresh(() => refreshAll(true))
-  const [query, setQuery] = useState<string>() // undefined: not searching
   const visible = all.filter((x) => x.id !== undo.hidden?.id)
   const periodTxs = sel.select(visible)
   const t = totals(periodTxs)
   const txs = periodTxs.filter((x) => filter === 'all' || x.type === filter)
   const pullSpinner = <div className={`ptr${refreshing ? ' spinning' : ''}`} ref={pullRef} aria-hidden><RefreshCw size={20} /></div>
 
-  if (query !== undefined) return <main className="screen">{pullSpinner}<SearchResults query={query} setQuery={setQuery} txs={visible} onDelete={undo.remove} />{undo.hidden && <UndoBar undo={undo} />}</main>
+  if (query !== undefined) return <main className="screen">{pullSpinner}<SearchResults query={query} txs={visible} onDelete={(tx) => { (document.activeElement as HTMLElement | null)?.blur(); undo.remove(tx) }} />{undo.hidden && <UndoBar undo={undo} />}</main>
 
   return (
     <main className="screen">
@@ -39,7 +38,6 @@ export function Home() {
         <div className={`row between month${sel.period === 'week' ? ' week' : ''}`}>
           <h1>{sel.title}</h1>
           <div className="row">
-            <button className="icon-btn" aria-label="Search entries" onClick={() => setQuery('')}><Search size={20} /></button>
             <button className="icon-btn" aria-label={`Previous ${sel.period}`} onClick={() => swipe.go(-1)}><ChevronLeft size={20} /></button>
             <button className="icon-btn" aria-label={`Next ${sel.period}`} onClick={() => swipe.go(1)}><ChevronRight size={20} /></button>
           </div>
@@ -112,18 +110,12 @@ function UndoBar({ undo }: { undo: ReturnType<typeof useUndoDelete> }) {
 }
 
 /** Replaces the header and totals while searching; matches every entry ever, not just the selected period. */
-function SearchResults({ query, setQuery, txs, onDelete }: { query: string; setQuery: (q: string | undefined) => void; txs: Tx[]; onDelete: (tx: Tx) => void }) {
+function SearchResults({ query, txs, onDelete }: { query: string; txs: Tx[]; onDelete: (tx: Tx) => void }) {
   useCustomCategories() // category names are searchable
   const [symbol] = useAtom(currencyAtom)
   const found = useMemo(() => search(txs, query), [txs, query])
   const { balance } = totals(found)
   return <>
-    <div className="search-head">
-      <label className="search-field"><Search size={18} aria-hidden />
-        <input type="search" autoFocus enterKeyHint="search" placeholder="Search notes or shops" aria-label="Search notes or shops" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      <button className="search-cancel" onClick={() => setQuery(undefined)}>Cancel</button>
-    </div>
     {query.trim() && <div className="search-sum" role="status">
       <span>{found.length === 1 ? '1 entry' : `${found.length} entries`} · all time</span>
       {!!found.length && <span className="num">{balance < 0 ? `−${money(-balance, symbol)}` : `+${money(balance, symbol)}`}</span>}

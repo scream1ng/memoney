@@ -1,6 +1,8 @@
 # MeMoney design system
 
 iOS look, light by default; dark follows the system (`prefers-color-scheme`) with iOS dark system colors — every token below has a dark value in the `@media (prefers-color-scheme: dark)` block in `styles.css`, so never hardcode a color. Plain grouped grey background with white cards. Frosted glass is used on the dock, FAB and transaction sheets; Currency and Report Export use opaque bottom sheets.
+
+Phone UI (`.phone-ui` on `<html>`) overrides these tokens: near-white `--bg` `#fcfcfc`, monochrome `--accent` (`#0d0d0d` light, `#fff` dark), hairline `--edge` on cards and chrome. The table below is the base set, still used by the desktop dashboard.
 All styles live in `src/styles.css`, with shared components in `src/components/ui.tsx`. There is no CSS framework, so reuse the existing classes.
 
 ## Tokens
@@ -75,7 +77,7 @@ The base unit is 4px. The values in use are 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 a
 | Level | Value | Use |
 |---|---|---|
 | glass | inset top highlight + 0.5px ring + `0 8px 24px rgba(0,0,0,.12)` | `.glass` only |
-| FAB | `0 8px 20px rgba(0,122,255,.3)` | FAB only |
+| Bottom chrome | `0 6px 24px rgba(0,0,0,.06)` | capture pill, wide button, + menu |
 | raised | `0 1px 4px rgba(0,0,0,.12)` | selected seg button |
 | thumb | 0.5px `--sep` ring + `0 4px 12px rgba(0,0,0,.12)` | receipt thumbnail |
 | modal | `0 -8px 30px rgba(0,0,0,.14)` | opaque Currency and Report Export sheets |
@@ -95,8 +97,9 @@ Cards have **no** shadow.
 | Icon button (44px) | `.icon-btn` | `:active` scale .92 and fill-hi |
 | Round button (56px) | `.round` | `:active`; `:disabled` muted; `.armed` exp fill; `.dot` accent badge; `.voice-stop` ink pill |
 | Primary pill | `.save` (136×56; full-width in narrow edit sheets) | `:disabled` fill with muted text |
-| FAB (60px) | `.glass.fab` | Home: add menu; Stats: export current Week/Month; Categories: add for selected Expense/Income; hidden on other pages; `:active` scale .94 |
-| Floating tab bar | `.dock .glass.tabs` (NavLink) | Home, Stats, Settings; `.active` accent on fill; stays left when no FAB |
+| Capture pill (54px) | `.dock .capture .pill` | Home: + menu (Manual, Camera, Photos), search, mic. Notes: + new note, search, mic. Search focus hides tabs; X cancels; bar rides above the keyboard |
+| Wide button (54px) | `.dock .wide` | Stats: Export report; Categories: Add category; no other pages |
+| Tab row | `.dock .tabs` (NavLink) | centred under the pill; Home, Notes, Stats, Settings; `.active` accent on fill |
 | Segmented (44px controls) | `.seg` / `TypeToggle` | `[aria-pressed=true]` card and raised; `.e` exp, `.i` inc, `.n` ink |
 | Chip (44px) | `.chip` | `.ph` muted, `.date-off` accent, `.hint` accent tint |
 | Category tile | `CatIcon` `.cat` (36px list, 44px review row, 52px picker; 44px quick picker below 350px) | `[aria-pressed]` accent ring; `.hint` label tint; `:active` scale |
@@ -106,7 +109,7 @@ Cards have **no** shadow.
 | Currency picker | `.modal-dialog.currency-sheet` | Opaque bottom sheet above dock; selected row has accent check; selection closes sheet |
 | Report export | `.modal-dialog.report-export-sheet` | Opaque bottom sheet above dock; Download PDF and Download CSV only. PDF waits for preparation; CSV is available independently. Current Stats period appears in the title. |
 | Stats summary | `.stats-summary` and `.stats-income-bar` | Current Week/Month; category colors fill bar segments and legend dots; muted empty state |
-| Category management | `.category-list`, `.category-empty`, `.category-retry` | Built In above Your Categories; empty guidance points to FAB; load failure offers retry |
+| Category management | `.category-list`, `.category-empty`, `.category-retry` | Built In above Your Categories; empty guidance points to Add category; load failure offers retry |
 | Sheet | `.modal-dialog.glass.sheet` | `.sub` stacked; `.behind`; drag down / tap outside to close |
 | Keypad | `.keys .key` (50px, 3 columns) | `.compact` 44px; `.del` muted; `:active` |
 | Working / listening panel | `.ai-panel` (fixed 224px, replaces keypad) | `.voice-wave` responds to microphone level while recording; `.thumb` + `.spin` for busy |
@@ -115,7 +118,7 @@ Cards have **no** shadow.
 | Empty state | `.empty .big` + arrow `.bob` | Home shows a period-specific status and Add entry action; filtered-empty results offer Show all entries. |
 | Sign-in button | `.signin button` (52px) | `.primary` ink fill |
 
-Icons are `lucide-react`: 18–22px inline, 24px in 52px tiles, 28px in the FAB.
+Icons are `lucide-react`: 18–22px inline, 24px in 52px tiles, 26px for the pill +.
 
 ## Do / Don't
 - **Do** read colors only from tokens. Hardcode hex only for category colors and the `#e5e5ea` pressed state.
