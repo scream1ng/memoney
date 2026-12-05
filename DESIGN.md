@@ -99,7 +99,7 @@ Cards have **no** shadow.
 | Primary pill | `.save` (136×56; full-width in narrow edit sheets) | `:disabled` fill with muted text |
 | Capture pill (54px) | `.dock .capture .pill` | Home: + menu (Manual, Camera, Photos), search, mic. Notes: + new note, search, mic. Search focus hides tabs; X cancels; bar rides above the keyboard |
 | Wide button (54px) | `.dock .wide` | Stats: Export report; Categories: Add category; no other pages |
-| Tab row | `.dock .tabs` (NavLink) | centred under the pill; Home, Notes, Stats, Settings; `.active` accent on fill |
+| Tab row | `.dock .tabs` (NavLink) | centred under the pill, ends aligned with the middle of + and mic, 52px high, 26px icons; Home, Notes, Stats, Settings; `.active` accent on fill |
 | Segmented (44px controls) | `.seg` / `TypeToggle` | `[aria-pressed=true]` card and raised; `.e` exp, `.i` inc, `.n` ink |
 | Chip (44px) | `.chip` | `.ph` muted, `.date-off` accent, `.hint` accent tint |
 | Category tile | `CatIcon` `.cat` (36px list, 44px review row, 52px picker; 44px quick picker below 350px) | `[aria-pressed]` accent ring; `.hint` label tint; `:active` scale |

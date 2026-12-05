@@ -86,7 +86,7 @@ export function Dock({ page, search, onExport, onAddCategory }: { page: string; 
   const searching = search.query !== undefined
   const label = isNotes ? 'Search notes' : 'Search notes or shops'
   return (
-    <nav className={`dock${menu ? ' menu-open' : ''}`} style={lift ? { bottom: lift } : undefined}>
+    <nav className={`dock${menu ? ' menu-open' : ''}${lift ? ' lifted' : ''}`} style={lift ? { bottom: lift } : undefined}>
       {hasBar ? (
         <div className="capture">
           <div className="pill">
@@ -112,7 +112,7 @@ export function Dock({ page, search, onExport, onAddCategory }: { page: string; 
       <div className="tabs">
         {tabs.map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} end={to !== '/settings'} aria-label={label} onClick={() => setMenu(false)}>
-            <Icon size={22} />
+            <Icon size={26} />
           </NavLink>
         ))}
       </div>

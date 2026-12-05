@@ -54,7 +54,7 @@
 }
 
 /* ---------- phone look: monochrome, near-white, hairline edges (desktop dashboard keeps the tokens above) ---------- */
-:root { --edge: var(--sep); }
+:root { --edge: var(--sep); --dock-pad: max(calc(env(safe-area-inset-bottom) - 8px), 12px); }
 .phone-ui { --bg: #fcfcfc; --card: #fff; --accent: #0d0d0d; --accent-ink: #fff; --edge: #e8e8e8; }
 @media (prefers-color-scheme: dark) {
   .phone-ui { --bg: #000; --card: #1c1c1e; --accent: #fff; --accent-ink: #000; --edge: #38383a; }
@@ -129,10 +129,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   position: fixed; left: 0; right: 0; bottom: 0;
   max-width: 480px; margin: 0 auto;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px);
+  padding: 14px 18px var(--dock-pad);
   background: linear-gradient(transparent, var(--bg) 35%);
   pointer-events: none; z-index: 20;
 }
+/* above the keyboard there is no home bar to clear */
+.dock.lifted { padding-bottom: 8px; }
 .capture { display: flex; gap: 8px; width: 100%; pointer-events: auto; }
 .capture .pill, .wide, .capture .cancel, .quick-actions { background: var(--card); border: 1px solid var(--edge); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06); }
 .capture .pill { flex: 1; min-width: 0; height: 54px; padding: 0 5px; border-radius: 999px; display: flex; align-items: center; font-weight: 400; color: var(--ink); }
@@ -147,9 +149,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .capture .pill .add.open svg { transform: rotate(45deg); }
 .capture .cancel { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .wide { width: 100%; height: 54px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; pointer-events: auto; }
-.tabs { display: flex; gap: 5px; pointer-events: auto; }
+.tabs { display: flex; justify-content: space-between; width: calc(100% - 56px); pointer-events: auto; }
 .tabs a {
-  width: 56px; height: 44px; border-radius: 999px;
+  flex: 0 1 72px; height: 52px; border-radius: 999px;
   display: grid; place-items: center; color: var(--muted);
   transition: background 0.2s, color 0.2s;
 }
@@ -158,7 +160,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .menu-open > .capture, .menu-open > .tabs { position: relative; z-index: 2; }
 .menu-shade { position: fixed; inset: 0; pointer-events: auto; z-index: 1; }
 .quick-actions {
-  position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 130px); z-index: 2;
+  position: absolute; left: 12px; bottom: calc(var(--dock-pad) + 124px); z-index: 3;
   width: 260px; padding: 14px; border-radius: 36px; display: grid;
   pointer-events: auto; animation: fade 0.2s;
 }
@@ -197,7 +199,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   border-radius: 16px; background: var(--exp); color: #fff; font-size: 15px; font-weight: 600;
 }
 .undo {
-  position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 142px); z-index: 21;
+  position: fixed; left: 16px; right: 16px; bottom: calc(var(--dock-pad) + 128px); z-index: 21;
   max-width: 448px; margin: 0 auto; min-height: 52px; padding: 0 6px 0 16px; border-radius: 16px;
   display: flex; align-items: center; justify-content: space-between; font-size: 15px;
   animation: fade 0.2s;
@@ -680,7 +682,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .review-sheet > .handle .icon-btn { flex: none; }
 .empty p { color: var(--muted); font-size: 16px; max-width: 300px; text-align: center; }
 .empty-action { min-height: 56px; padding: 12px 24px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.write-notice { position: fixed; z-index: 25; bottom: calc(env(safe-area-inset-bottom) + 148px); left: 16px; right: 16px; max-width: 448px; margin: auto; padding: 16px; border-radius: 16px; }
+.write-notice { position: fixed; z-index: 25; bottom: calc(var(--dock-pad) + 134px); left: 16px; right: 16px; max-width: 448px; margin: auto; padding: 16px; border-radius: 16px; }
 .write-notice button { min-height: 44px; padding: 8px 12px; color: var(--accent); font-weight: 600; }
 @media (max-width: 380px) {
   .category-modal-colors { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
