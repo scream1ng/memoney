@@ -46,8 +46,8 @@ function homeHtml(txs: Entry[], newest?: Entry) {
     <div class="card list">${days.map((d) => `<section><div class="day">${d}</div>${txs.filter((t) => t.day === d).map((t) => txRow(t, t === newest)).join('')}</section>`).join('')}</div>
   </main>`
 }
-const dock = `<nav class="dock"><div class="glass tabs"><a class="active">${i('house')}</a><a>${bars}</a><a>${i('settings')}</a></div><button class="glass fab" id="fab">${i('plus', 28, 2.4)}</button>
-  <div id="menu" hidden><div class="menu-shade"></div><div class="quick-actions"><button class="action"><span class="action-label">Manual</span><span class="round">${i('pen', 24)}</span></button><button class="action" id="act-camera"><span class="action-label">Camera</span><span class="round">${i('camera', 24)}</span></button><button class="action" id="act-voice"><span class="action-label">Voice</span><span class="round">${i('mic', 24)}</span></button></div></div></nav>`
+const dock = `<nav class="dock"><div class="capture"><div class="pill"><button class="add" id="fab">${i('plus', 26)}</button><input placeholder="Search" tabindex="-1" readonly><button id="mic">${i('mic', 24)}</button></div></div><div class="tabs"><a class="active">${i('house')}</a><a>${bars}</a><a>${i('settings')}</a></div>
+  <div id="menu" hidden><div class="menu-shade"></div><div class="quick-actions"><button class="action"><span class="round">${i('pen')}</span>Manual</button><button class="action" id="act-camera"><span class="round">${i('camera')}</span>Camera</button></div></div></nav>`
 const voice = `<dialog open class="modal-dialog voice-mode rec" id="voice" hidden><div class="vm-title">Voice entry</div><div class="vm-center"><div class="orb-wrap"><div class="orb" id="orb"></div></div><div class="vm-status" id="vm-status"><span class="voice-dot"></span>Listening</div><p class="vm-guide" id="vm-guide">Say the amount and what it was for</p></div><div class="vm-bar"><button class="vm-round finish" id="vm-finish">${i('check', 26, 2.4)}</button><button class="vm-round cancel">${i('x', 26, 2.4)}</button></div></dialog>`
 const dot = '<span class="hint-mark"></span>'
 const header = `<div class="handle"><div class="grab"></div><div class="row between"><label class="chip">${i('cal', 16)}Today</label><div class="seg"><button class="e" aria-pressed="true">${i('minus', 18, 2.6)}</button><button class="i" aria-pressed="false">${i('plus', 18, 2.6)}</button></div><button class="icon-btn">${i('x', 20)}</button></div></div>`
@@ -104,9 +104,12 @@ export function startDemo(stage: HTMLElement, onStep: (n: number) => void): () =
   async function capture(e: Entry, actionId: string) {
     onStep(1)
     await wait(1100)
-    await tap($('fab')); $('fab').classList.add('open'); $('menu').hidden = false
-    await wait(700)
-    await tap($(actionId)); $('menu').hidden = true; $('fab').classList.remove('open')
+    if (!e.photo) await tap($(actionId))
+    else {
+      await tap($('fab')); $('fab').classList.add('open'); $('menu').hidden = false
+      await wait(700)
+      await tap($(actionId)); $('menu').hidden = true; $('fab').classList.remove('open')
+    }
     if (!e.photo) {
       $('voice').hidden = false
       const orb = $('orb'), talk = setInterval(() => orb.style.setProperty('--level', Math.random().toFixed(2)), 130)
@@ -147,7 +150,7 @@ export function startDemo(stage: HTMLElement, onStep: (n: number) => void): () =
     void (async () => {
       for (;;) {
         txs = [...base]; render()
-        await capture(VOICE, 'act-voice')
+        await capture(VOICE, 'mic')
         await capture(SCAN, 'act-camera')
         await showReport()
       }

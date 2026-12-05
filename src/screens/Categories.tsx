@@ -94,7 +94,7 @@ export function Categories({ addRequest }: { addRequest: number }) {
         {customForType.map((c) => <CategoryRow key={c.id} item={c} open={openId === c.id} pending={pending} onOpen={(shown) => setOpenId(shown ? c.id : undefined)} onEdit={() => open(c)} onDelete={() => void remove(c.id)} />)}
         {loading && <div className="category-item muted">Loading…</div>}
         {!loading && loadError && <div className="category-empty">Could not load your categories.<button className="category-retry" onClick={() => { setLoading(true); setLoadError(false); setLoadAttempt((n) => n + 1) }}>Try again</button></div>}
-        {!loading && !loadError && customForType.length === 0 && <div className="category-empty">No custom {type} categories yet. Tap + to add one.</div>}
+        {!loading && !loadError && customForType.length === 0 && <div className="category-empty">No custom {type} categories yet. Tap Add category to add one.</div>}
       </section>
       {draft && <CategoryModal draft={draft} pending={pending} error={error} deleteReady={deleteReady}
         onChange={(next) => { setDraft(next); setError(''); setDeleteReady(false) }} onClose={close} onSave={save}

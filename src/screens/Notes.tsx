@@ -16,7 +16,7 @@ const MAX_NOTE = 2000
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-export function Notes() {
+export function Notes({ query }: { query?: string }) {
   const notes = useNotes()
   const navigate = useNavigate()
   const location = useLocation()
@@ -27,7 +27,8 @@ export function Notes() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const sorted = [...notes].sort((a, b) => b.createdAt - a.createdAt)
+  const needle = query?.trim().toLowerCase() ?? ''
+  const sorted = notes.filter((n) => n.text.toLowerCase().includes(needle)).sort((a, b) => b.createdAt - a.createdAt)
   const groups: [string, Note[]][] = []
   for (const n of sorted) {
     const day = toDateKey(new Date(n.createdAt))
@@ -61,7 +62,7 @@ export function Notes() {
         {!!notes.length && <span className="nt-count">{notes.length === 1 ? '1 note' : `${notes.length} notes`}</span>}
       </div>
       {error && <div className="warn" role="alert">{error}</div>}
-      {notes.length ? (
+      {needle && !sorted.length ? <p className="muted search-none">No notes match “{query?.trim()}”.</p> : notes.length ? (
         <div className="card list">
           {groups.map(([day, items]) => (
             <section key={day}>
@@ -87,7 +88,7 @@ export function Notes() {
       ) : (
         <div className="empty">
           <div className="big" aria-hidden><NotebookText size={40} /></div>
-          <p role="status">No notes yet.<br />Write one, or tap + and say it.</p>
+          <p role="status">No notes yet.<br />Write one, or tap the mic and say it.</p>
           <button className="empty-action" onClick={() => open('/notes/new')}>New note</button>
           <ArrowDown size={26} className="bob" aria-hidden />
         </div>
