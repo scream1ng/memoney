@@ -63,6 +63,14 @@ export function usageRecorder(db: Pick<pg.Pool, 'query'>) {
 }
 export type UsageRecorder = ReturnType<typeof usageRecorder>
 
+/** AI calls the account made in the last 24 hours, failed ones included. */
+export function callsLastDay(db: Pick<pg.Pool, 'query'>) {
+  return async (userId: string): Promise<number> => {
+    const { rows } = await db.query(`select count(*)::int as n from api_usage where user_id = $1 and created_at > now() - interval '24 hours'`, [userId])
+    return rows[0].n
+  }
+}
+
 export function periodRange(period: string, offset: number, now = new Date()) {
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
   const start = new Date(`${local}T00:00:00Z`)

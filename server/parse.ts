@@ -5,6 +5,10 @@ import type { UsageRecorder } from './usage.ts'
 import type { CustomCategory, Guess, TxType } from '../src/lib/types.ts'
 
 const MAX_BYTES = 10 * 1024 * 1024
+// the app stops recording at 30 seconds, well under this; audio is billed by the minute
+const MAX_AUDIO_BYTES = 1.5 * 1024 * 1024
+// per account in any 24 hours: 200 receipts or 100 voice entries (two calls each)
+const MAX_DAILY_CALLS = 200
 const transcribeModel = 'gpt-transcribe'
 const transcribePrompt = 'Mixed Thai and English speech about money, e.g. กาแฟ 65 บาท, Grab 120, ค่า Netflix, เซเว่น 7-Eleven 45 บาท'
 const transcribeKeywords = ['7-Eleven', 'เซเว่น', 'Grab', 'บาท']
@@ -65,7 +69,7 @@ function spokenCategory(heard: string, type: TxType, custom: CustomCategory[]): 
 }
 
 export function parseRoutes(getUserId: (request: Request) => Promise<string | undefined>, origin: string, record?: UsageRecorder,
-  getCustomCategories: (userId: string) => Promise<CustomCategory[]> = async () => []) {
+  getCustomCategories: (userId: string) => Promise<CustomCategory[]> = async () => [], callsLastDay?: (userId: string) => Promise<number>) {
   const app = new Hono<{ Variables: { userId: string } }>()
   const requests = new Map<string, { count: number; expires: number }>()
 
@@ -75,6 +79,8 @@ export function parseRoutes(getUserId: (request: Request) => Promise<string | un
     c.set('userId', userId)
     if (c.req.header('origin') && c.req.header('origin') !== origin) return c.json({ error: 'Invalid origin.' }, 403)
     c.header('Cache-Control', 'no-store')
+    // before the per-minute count, so refusals here never turn into "Too many requests", which bulk upload waits out and retries
+    if (callsLastDay && await callsLastDay(userId) >= MAX_DAILY_CALLS) return c.json({ error: 'Daily camera and voice limit reached. Try again tomorrow or type your entry.' }, 429)
     const now = Date.now()
     for (const [id, entry] of requests) if (entry.expires <= now) requests.delete(id)
     const entry = requests.get(userId) ?? { count: 0, expires: now + 60_000 }
@@ -98,6 +104,7 @@ export function parseRoutes(getUserId: (request: Request) => Promise<string | un
     if (!(file instanceof File) || !file.size) return c.json({ error: 'Invalid upload.' }, 400)
     const mime = file.type.split(';')[0]
     if (!audioTypes[mime]) return c.json({ error: 'Unsupported recording.' }, 415)
+    if (file.size > MAX_AUDIO_BYTES) return c.json({ error: 'Recording is too long.' }, 413)
     const audio = transcribeForm(file, audioTypes[mime])
     const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(60_000)])
     try {
@@ -132,6 +139,7 @@ export function parseRoutes(getUserId: (request: Request) => Promise<string | un
       (kind === 'audio' && !audioTypes[mime])) {
       return c.json({ error: 'Unsupported file. Use a photo or microphone recording.' }, 415)
     }
+    if (kind === 'audio' && file.size > MAX_AUDIO_BYTES) return c.json({ error: 'Recording is too long.' }, 413)
 
     const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(60_000)])
     let custom: CustomCategory[]

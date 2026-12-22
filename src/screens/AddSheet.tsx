@@ -8,6 +8,7 @@ import { clearCapture, peekCapture, type Capture } from '../lib/capture'
 import { ACTIVE_CATEGORIES, CATEGORIES, categories, category, categoryRepo, useCustomCategories } from '../lib/categories'
 import { toJpeg } from '../lib/image'
 import { amountToInput, dayLabel, groupInput as group, money, parseAmount, today, uid } from '../lib/format'
+import { LimitError } from '../lib/limit'
 import { parse, type Guess } from '../lib/parse'
 import { currencyAtom, isOffline, repo, useAtom, useTransactions } from '../lib/store'
 import type { TxType } from '../lib/types'
@@ -309,7 +310,7 @@ function Sheet() {
       writing.current = false
       close()
     } catch (err) {
-      setWriteError(!isOffline(err) ? 'Could not confirm saving your entry. Your changes are still here. Try again.'
+      setWriteError(err instanceof LimitError ? err.message : !isOffline(err) ? 'Could not confirm saving your entry. Your changes are still here. Try again.'
         : photo ? 'No connection. An entry with a receipt photo needs signal to save. Try again when you’re back online, or remove the photo to save it on this phone.'
         : 'No connection. Removing a receipt photo needs signal. Try again when you’re back online.')
     } finally { writing.current = false; if (alive.current) setSaving(false) }

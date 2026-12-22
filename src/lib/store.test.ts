@@ -56,6 +56,16 @@ it('surfaces a receipt failure and does not create duplicate cache entries on re
   expect(repo.list()).toEqual([{ ...tx, photoAt: 2 }])
 })
 
+it('shows the entry when only its photo is refused because storage is full, so it isn’t entered twice', async () => {
+  const { repo } = await import('./store')
+  const { LimitError } = await import('./limit')
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(Response.json({ error: 'Photo storage is full' }, { status: 409 }))
+  const failed = await repo.save(tx, new Blob(['receipt'])).catch((e: unknown) => e)
+  expect(failed).toBeInstanceOf(LimitError)
+  expect((failed as Error).message).toBe('Photo storage is full')
+  expect(repo.list()).toEqual([tx])
+})
+
 it('shares the chosen period and week across screen consumers without storing stale preferences', async () => {
   const { periodAtom, weekAtom } = await import('./store')
   periodAtom.set('week')

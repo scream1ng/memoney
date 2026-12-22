@@ -280,3 +280,29 @@ describe('voice note transcription', () => {
     expect(JSON.stringify(await failed.json())).not.toContain('secret')
   })
 })
+
+describe('spending limits', () => {
+  const app = (calls: number) => parseRoutes(async () => 'user', origin, undefined, undefined, async () => calls)
+
+  it('stops at 200 calls a day before spending, with wording bulk upload won’t retry', async () => {
+    for (const path of ['/', '/transcribe']) {
+      const response = await app(200).request(path, upload('audio', 'audio/webm'))
+      expect(response.status).toBe(429)
+      expect((await response.json() as { error: string }).error).not.toMatch(/too many requests/i)
+    }
+    // refusals don't use up the per-minute allowance, whose wording bulk upload would wait out
+    const full = app(200)
+    for (let i = 0; i < 12; i++) expect((await (await full.request('/', upload())).json() as { error: string }).error).toMatch(/daily/i)
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(completion())
+    expect((await app(199).request('/', upload())).status).toBe(200)
+  })
+
+  it('rejects recordings far longer than the app makes, but not photos of that size', async () => {
+    const big = new Uint8Array(1.5 * 1024 * 1024 + 1)
+    for (const path of ['/', '/transcribe']) expect((await app(0).request(path, upload('audio', 'audio/webm', big))).status).toBe(413)
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(completion())
+    expect((await app(0).request('/', upload('image', 'image/jpeg', big))).status).toBe(200)
+  })
+})
