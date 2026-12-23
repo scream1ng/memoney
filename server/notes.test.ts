@@ -58,6 +58,13 @@ describe('notes API', () => {
     expect((await mounted.request('/api/notes', { headers: { 'x-user': 'a' } })).status).toBe(200)
   })
 
+  it('says the account is full instead of “not found”', async () => {
+    const store = { save: async () => 'full' } as unknown as NoteStore
+    const res = await noteRoutes(store, async () => 'a').request('/n1', { method: 'PUT', body: JSON.stringify(note) })
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { error: string }).error).toContain('5,000 notes')
+  })
+
   it('is never cached', async () => {
     const { app } = setup()
     expect((await app.request('/', { headers: { 'x-user': 'a' } })).headers.get('cache-control')).toBe('no-store')

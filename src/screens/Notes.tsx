@@ -7,6 +7,7 @@ import { useDragClose } from '../hooks/useDragClose'
 import { useRecorder } from '../hooks/useRecorder'
 import { clearCapture, peekCapture } from '../lib/capture'
 import { dayLabel, toDateKey, uid } from '../lib/format'
+import { LimitError } from '../lib/limit'
 import { noteParts, notesRepo, transcribe, useNotes } from '../lib/notes'
 import type { Note } from '../lib/types'
 import { VoiceView } from './AddSheet'
@@ -160,8 +161,8 @@ function NoteEditor() {
     try {
       await notesRepo.save({ id: draftId, text: trimmed, createdAt, updatedAt: Date.now() })
       close()
-    } catch {
-      setError('Could not save the note. Your text is still here. Try again.')
+    } catch (err) {
+      setError(err instanceof LimitError ? err.message : 'Could not save the note. Your text is still here. Try again.')
       setSaving(false)
     }
   }

@@ -5,6 +5,7 @@ import type pg from 'pg'
 type Db = Pick<pg.Pool, 'query'>
 
 const MAX_BYTES = 3 * 1024 * 1024
+const MAX_TOTAL_BYTES = 1024 ** 3 // per account
 
 export const photoSchema = `
   create table if not exists attachments (
@@ -19,7 +20,7 @@ export const photoSchema = `
 /** Where receipt photos live. Only this knows it's Postgres, so a bucket can replace it later. */
 export interface PhotoStore {
   /** false when the transaction isn't the user's */
-  put(userId: string, txId: string, bytes: Buffer, at: number): Promise<boolean>
+  put(userId: string, txId: string, bytes: Buffer, at: number): Promise<boolean | 'full'>
   get(userId: string, txId: string): Promise<Buffer | undefined>
   remove(userId: string, txId: string): Promise<void>
 }
@@ -30,10 +31,13 @@ export function pgPhotoStore(db: Db): PhotoStore {
       const { rowCount } = await db.query(
         `insert into attachments (tx_id, user_id, mime, bytes, created_at)
          select $1, $2, 'image/jpeg', $3, $4 where exists (select 1 from transactions where id = $1 and user_id = $2)
+           and (select coalesce(sum(octet_length(bytes)), 0) from attachments where user_id = $2 and tx_id <> $1) + octet_length($3::bytea) <= ${MAX_TOTAL_BYTES}
          on conflict (tx_id) do update set bytes = $3, created_at = $4 where attachments.user_id = $2`,
         [txId, userId, bytes, at],
       )
-      return !!rowCount
+      if (rowCount) return true
+      const own = await db.query('select 1 from transactions where id = $1 and user_id = $2', [txId, userId])
+      return own.rowCount ? 'full' : false
     },
     async get(userId, txId) {
       const { rows } = await db.query('select bytes from attachments where tx_id = $1 and user_id = $2', [txId, userId])
@@ -59,7 +63,9 @@ export function photoRoutes(store: PhotoStore, userIdOf: (request: Request) => P
     const bytes = Buffer.from(await c.req.arrayBuffer())
     if (!bytes.length) return c.json({ error: 'empty' }, 400)
     const at = Date.now()
-    if (!(await store.put(c.get('userId'), c.req.param('id'), bytes, at))) return c.json({ error: 'not found' }, 404)
+    const saved = await store.put(c.get('userId'), c.req.param('id'), bytes, at)
+    if (saved === 'full') return c.json({ error: 'Your entry is saved, but without this photo: photo storage is full. Delete old receipts to make room.' }, 409)
+    if (!saved) return c.json({ error: 'not found' }, 404)
     return c.json({ photoAt: at })
   })
   app.get('/:id/photo', async (c) => {

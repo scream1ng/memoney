@@ -12,11 +12,13 @@ Run `npm run dev:api` and `npm run dev` in separate terminals. Camera/microphone
 access requires HTTPS or localhost, and the user must be signed in.
 
 - Receipt photos are resized to a 1600px long edge and sent to `gpt-6-luna`.
-- Voice records up to 30 seconds, transcribes with `gpt-4o-mini-transcribe`,
+- Voice records up to 30 seconds, transcribes with `gpt-transcribe`,
   then uses Luna to extract the transaction. Thai and English are supported.
 - Review the suggested fields, then press Save. Parsing never saves a transaction.
-- Uploads are capped at 10 MB, with 10 requests/minute/user per server process.
-  The rate limit resets on restart; it is not an account spending limit.
+- Uploads are capped at 10 MB (recordings at 1.5 MB), with 10 requests/minute/user per server
+  process (resets on restart) and 200 AI calls per user in any 24 hours (kept in `api_usage`).
+  A voice entry is two calls. Neither is a total spending limit: set one in the OpenAI dashboard.
+- Each account can hold 50,000 entries, 5,000 notes and 1 GB of receipt photos.
 - Receipt photos are re-encoded on the phone to a JPEG (1600px long edge) and stored in Postgres (`attachments`, one per transaction, deleted with it). Only `server/photos.ts` knows where they live.
 - Photos and recordings are sent to OpenAI for processing. Responses use `store: false`.
 

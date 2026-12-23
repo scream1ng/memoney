@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Modal } from '../components/Modal'
 import { parseAmount, today, uid, amountToInput } from '../lib/format'
+import { LimitError } from '../lib/limit'
 import { toJpeg } from '../lib/image'
 import { repo, useTransactions } from '../lib/store'
 import { EntryForm, type Fields } from './EntryForm'
@@ -86,8 +87,8 @@ function Panel() {
       }, photo === null && !existing?.photoAt ? undefined : photo)
       writing.current = false
       close()
-    } catch {
-      if (alive.current) setError('Could not confirm saving your entry. Your changes are still here. Try again.')
+    } catch (err) {
+      if (alive.current) setError(err instanceof LimitError ? err.message : 'Could not confirm saving your entry. Your changes are still here. Try again.')
     } finally { writing.current = false; if (alive.current) setSaving(false) }
   }
 

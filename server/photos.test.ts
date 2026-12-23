@@ -30,6 +30,13 @@ describe('receipt photos', () => {
     const db = mockDb({ rows: [], rowCount: 0 })
     expect((await routes(db).request('/t1/photo', jpeg(new Uint8Array([1, 2])))).status).toBe(404)
   })
+  it('says storage is full, not "not found", when the transaction is the user’s', async () => {
+    const db = mockDb()
+    db.query.mockResolvedValueOnce({ rows: [], rowCount: 0 })
+    const res = await routes(db).request('/t1/photo', jpeg(new Uint8Array([1, 2])))
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { error: string }).error).toContain('photo storage is full')
+  })
   it('saves a JPEG scoped to the user and returns its version', async () => {
     const db = mockDb()
     const res = await routes(db).request('/t1/photo', jpeg(new Uint8Array([1, 2])))

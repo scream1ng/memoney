@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { throwIfFull } from './limit'
 import type { Note } from './types'
 
 /** Server-backed like the transaction repo; publishes only after the server confirms. */
@@ -12,7 +13,8 @@ function apiNotes() {
   }
   const call = (path: string, init?: RequestInit) =>
     // the list lives at /api/notes, without a trailing slash
-    fetch(path ? `/api/notes/${path}` : '/api/notes', { credentials: 'include', ...init }).then((r) => {
+    fetch(path ? `/api/notes/${path}` : '/api/notes', { credentials: 'include', ...init }).then(async (r) => {
+      await throwIfFull(r)
       if (!r.ok) throw new Error(`${r.status} notes/${path}`)
       return r
     })

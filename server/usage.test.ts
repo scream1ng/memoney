@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type pg from 'pg'
-import { estimate, periodRange, usageRecorder, usageRoutes } from './usage.ts'
+import { callsLastDay, estimate, periodRange, usageRecorder, usageRoutes } from './usage.ts'
 
 const member = { id: 'member', email: 'member@example.com', emailVerified: true }
 const admin = { id: 'admin', email: 'imbaoak@gmail.com', emailVerified: true }
@@ -31,6 +31,13 @@ describe('usage billing', () => {
     expect(JSON.stringify(db.query.mock.calls)).not.toContain('private')
     expect(db.query.mock.calls[1][1][3]).toBe(22500)
   })
+})
+
+it('counts only the given account’s calls for the daily limit', async () => {
+  const db = mockDb()
+  db.query.mockResolvedValue({ rows: [{ n: 7 }] })
+  expect(await callsLastDay(pool(db))('member')).toBe(7)
+  expect(db.query.mock.calls[0][1]).toEqual(['member'])
 })
 
 describe('usage access and periods', () => {

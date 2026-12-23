@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { cached, writeCache, type OutboxOp } from './cache.ts'
 import { category } from './categories'
+import { LimitError, throwIfFull } from './limit'
 import type { Tx } from './types'
 import { dayLabel, fromDateKey, monthKey, monthLabel, shiftDay, shiftMonth, shiftWeek, today, weekLabel, weekStart } from './format'
 
@@ -58,7 +59,8 @@ function apiRepo(): TxRepo & { load(): Promise<void>; outbox(): Record<string, O
     return rest
   }
   const call = (path: string, init?: RequestInit) =>
-    fetch(`/api/tx/${path}`, { credentials: 'include', ...init }).then((r) => {
+    fetch(`/api/tx/${path}`, { credentials: 'include', ...init }).then(async (r) => {
+      await throwIfFull(r)
       if (!r.ok) throw new HttpError(r.status, path)
       return r
     })
@@ -103,6 +105,12 @@ function apiRepo(): TxRepo & { load(): Promise<void>; outbox(): Record<string, O
       if (started === version) setServer(list)
     },
     async save(tx: Tx, photo?: Blob | null) {
+      const publishSaved = () => {
+        version++
+        outbox = without(tx.id)
+        writeCache('outbox', outbox)
+        setServer([...server.filter((t) => t.id !== tx.id), saved])
+      }
       let saved = photo === null ? { ...tx, photoAt: undefined } : tx
       // an older copy of this entry may be on its way up; let it land first so this one wins
       await flushing
@@ -119,13 +127,14 @@ function apiRepo(): TxRepo & { load(): Promise<void>; outbox(): Record<string, O
       else if (photo !== undefined) {
         const { photoAt } = (await (await call(`${tx.id}/photo`, {
           method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: photo,
+        }).catch((err: unknown) => {
+          // the entry itself is saved; show it, so it isn't entered twice
+          if (err instanceof LimitError) publishSaved()
+          throw err
         })).json()) as { photoAt: number }
         saved = { ...saved, photoAt }
       }
-      version++
-      outbox = without(tx.id)
-      writeCache('outbox', outbox)
-      setServer([...server.filter((t) => t.id !== tx.id), saved])
+      publishSaved()
     },
     async remove(id: string) {
       // never reached the server: dropping it from the outbox is the whole delete

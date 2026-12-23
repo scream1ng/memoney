@@ -3,6 +3,7 @@ import type pg from 'pg'
 import type { Note } from '../src/lib/types.ts'
 
 export const MAX_NOTE = 2000
+const MAX_NOTES = 5000 // per account
 
 export const notesSchema = `
   create table if not exists notes (
@@ -17,7 +18,8 @@ export const notesSchema = `
 
 export interface NoteStore {
   list(userId: string): Promise<Note[]>
-  save(userId: string, note: Note): Promise<boolean>
+  /** false when the id belongs to another account */
+  save(userId: string, note: Note): Promise<boolean | 'full'>
   remove(userId: string, id: string): Promise<void>
 }
 
@@ -30,10 +32,13 @@ export function pgNoteStore(db: Pick<pg.Pool, 'query'>): NoteStore {
       return rows as Note[]
     },
     async save(userId, n) {
-      // another account's id stays theirs: the update only applies to the owner's row
-      const { rowCount } = await db.query(`insert into notes (id, user_id, text, created_at, updated_at) values ($1,$2,$3,$4,$5)
+      // another account's id stays theirs: the update only applies to the owner's row; a full account can still edit
+      const { rowCount } = await db.query(`insert into notes (id, user_id, text, created_at, updated_at)
+        select $1,$2,$3,$4,$5 where (select count(*) from notes where user_id = $2 and id <> $1) < ${MAX_NOTES}
         on conflict (id) do update set text = $3, updated_at = $5 where notes.user_id = $2`, [n.id, userId, n.text, n.createdAt, n.updatedAt])
-      return rowCount === 1
+      if (rowCount) return true
+      const taken = await db.query('select 1 from notes where id = $1 and user_id <> $2', [n.id, userId])
+      return taken.rowCount ? false : 'full'
     },
     async remove(userId, id) {
       await db.query('delete from notes where id = $1 and user_id = $2', [id, userId])
@@ -63,7 +68,9 @@ export function noteRoutes(store: NoteStore, getUserId: (r: Request) => Promise<
   app.put('/:id', async (c) => {
     const note = input(c.req.param('id'), await c.req.json().catch(() => undefined))
     if (!note) return c.json({ error: 'Invalid note.' }, 400)
-    if (!await store.save(c.get('userId'), note)) return c.json({ error: 'Note not found.' }, 404)
+    const saved = await store.save(c.get('userId'), note)
+    if (saved === 'full') return c.json({ error: `You’ve reached ${MAX_NOTES.toLocaleString('en-US')} notes. Delete some old ones to add more.` }, 409)
+    if (!saved) return c.json({ error: 'Note not found.' }, 404)
     return c.body(null, 204)
   })
   app.delete('/:id', async (c) => {

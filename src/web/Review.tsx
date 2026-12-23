@@ -2,6 +2,7 @@ import { Check, ImageOff, LoaderCircle, Plus, TriangleAlert, X } from 'lucide-re
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { money, parseAmount } from '../lib/format'
+import { LimitError } from '../lib/limit'
 import { currencyAtom, repo, useAtom } from '../lib/store'
 import { EntryForm } from './EntryForm'
 import { AddReceipts } from './Overview'
@@ -130,8 +131,8 @@ function ReceiptCheck({ item, onDone }: { item: Item; onDone: () => void }) {
       }, item.jpeg)
       update(item.id, { status: 'saved' })
       onDone()
-    } catch {
-      if (alive.current) setError('Could not confirm saving this entry. Your changes are still here. Try again.')
+    } catch (err) {
+      if (alive.current) setError(err instanceof LimitError ? err.message : 'Could not confirm saving this entry. Your changes are still here. Try again.')
     } finally {
       writing.current = false
       if (alive.current) setSaving(false)

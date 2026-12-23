@@ -6,7 +6,8 @@ import { getMigrations } from 'better-auth/db/migration'
 import { Hono } from 'hono'
 import pg from 'pg'
 import type { Tx } from '../src/lib/types.ts'
-import { usageSchema, usageRecorder, usageRoutes } from './usage.ts'
+import { callsLastDay, usageSchema, usageRecorder, usageRoutes } from './usage.ts'
+import { apiBodyLimit, securityHeaders } from './limits.ts'
 import { parseRoutes } from './parse.ts'
 import { pgPhotoStore, photoRoutes, photoSchema } from './photos.ts'
 import { categoryRoutes, categorySchema, pgCategoryStore, saveCategorizedTransaction } from './categories.ts'
@@ -24,6 +25,10 @@ const env = (k: string) => {
 
 const baseURL = env('BETTER_AUTH_URL')
 const db = new pg.Pool({ connectionString: env('DATABASE_URL') })
+// a dropped idle connection (database restart) is replaced on the next query; unhandled, it would stop the server
+db.on('error', (err) => console.error('[db] idle connection lost:', err.message))
+
+const MAX_TX = 50_000 // per account
 
 const auth = betterAuth({
   appName: 'MeMoney',
@@ -63,12 +68,15 @@ const categoryStore = pgCategoryStore(db)
 type Vars = { Variables: { userId: string } }
 const app = new Hono<Vars>()
 
+app.use('*', securityHeaders)
+app.use('/api/*', apiBodyLimit)
+
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
 app.route('/api/parse', parseRoutes(async (request) => {
   const session = await auth.api.getSession({ headers: request.headers })
   return session?.user.id
-}, new URL(baseURL).origin, usageRecorder(db), (userId) => categoryStore.list(userId)))
+}, new URL(baseURL).origin, usageRecorder(db), (userId) => categoryStore.list(userId), callsLastDay(db)))
 
 app.route('/api/categories', categoryRoutes(categoryStore, async (request) => {
   const session = await auth.api.getSession({ headers: request.headers })
@@ -116,8 +124,10 @@ app.put('/api/tx/:id', async (c) => {
     (t.type === 'expense' || t.type === 'income') &&
     Number.isSafeInteger(t.amount) && t.amount > 0 &&
     typeof t.category === 'string' && t.category.length > 0 && t.category.length <= 40 && /^\d{4}-\d{2}-\d{2}$/.test(t.date) &&
-    Number.isSafeInteger(t.createdAt)
+    Number.isSafeInteger(t.createdAt) && c.req.param('id').length <= 64
   if (!ok) return c.json({ error: 'invalid' }, 400)
+  const { rows } = await db.query('select count(*) as n from transactions where user_id = $1 and id <> $2', [c.get('userId'), c.req.param('id')])
+  if (rows[0].n >= MAX_TX) return c.json({ error: `You’ve reached ${MAX_TX.toLocaleString('en-US')} entries. Delete some old ones to add more.` }, 409)
   const saved = await saveCategorizedTransaction(db, c.get('userId'), c.req.param('id'), t)
   if (saved === 'unknown category') return c.json({ error: 'unknown category' }, 400)
   if (saved === 'not yours') return c.json({ error: 'not found' }, 404)
