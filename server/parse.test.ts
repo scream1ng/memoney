@@ -95,6 +95,15 @@ describe('camera and voice API', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).input[0].content).toEqual([{ type: 'input_text', text: 'กาแฟ 145 บาท' }])
   })
 
+  it('tells the AI that เซเว่น is a convenience store in Food, and a spoken category still wins', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ text: 'เซเว่น 200 บาท ลงหมวด Shopping' }))
+      .mockResolvedValueOnce(completion({ ...expense, amount: 20000, merchant: '7-Eleven' }))
+    const app = parseRoutes(async () => 'user', origin)
+    const response = await app.request('/', upload('audio', 'audio/webm', 'audio'))
+    expect(await response.json()).toMatchObject({ category: 'shopping', merchant: '7-Eleven' })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).instructions).toMatch(/For 7-Eleven and other convenience stores.*otherwise "food"/)
+  })
+
   it('honors an explicit spoken category over the AI guess', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ text: 'จ่ายค่าไฟ 500 บาท ให้ลงหมวด Transport' }))
       .mockResolvedValueOnce(completion({ ...expense, amount: 50000, category: 'bills' }))
