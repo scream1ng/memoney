@@ -188,6 +188,7 @@ Today in the user's timezone is ${today}. Their currency symbol is ${JSON.string
 Understand Thai and English. Convert Buddhist-era years to Gregorian. Resolve spoken relative dates against today. Leave unstated dates null.
 Use the receipt's final total, not cash tendered, change, tax or subtotal. Amount is integer minor units (145 baht = 14500).
 Store names containing numbers are merchants, not amounts: 7-Eleven, 7-11, เซเว่น, เซเว่นอีเลฟเว่น → merchant "7-Eleven"; the amount is the separate price (e.g. "เซเว่น 45 บาท" = 4500).
+For 7-Eleven and other convenience stores (FamilyMart, Lawson 108), pick the category in this order: one the speaker names; a custom category whose label or clues mention that store or convenience stores; "bills" for a bill payment or phone top-up; otherwise "food", whatever was bought and even with no items or price stated.
 Use expense for purchases, income for money received. If the speaker explicitly names an available category, use it even when the purchase would usually fit another category. Otherwise choose a category only when supported by the content. For multiple salary sources, use the payer name or matching clues to select the specific custom category id. Put that id in category, not only in note.
 Categories: ${JSON.stringify(categoryOptions)}.
 Return null for missing or uncertain fields, including category when the source cannot be distinguished. Unrelated content must return all null fields. Note is only for extra detail. Keep note and merchant under 80 characters; preserve the original language.`,
